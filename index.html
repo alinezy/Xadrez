@@ -1,0 +1,1025 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Xadrez</title>
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+    </style>
+    <style>
+      :root {
+        --bg: #e7eae4;
+        --panel: #fbfcf9;
+        --ink: #1d2620;
+        --muted: #5c6a60;
+        --line: #d3d9d0;
+        --accent: #4a7c3a;
+        --accent-ink: #ffffff;
+        --accent-soft: #e3edda;
+        --frame: #37473a;
+        --sq-light: #eaeed2;
+        --sq-dark: #769656;
+        --hl: rgba(246, 205, 84, 0.55);
+        --hl-last: rgba(246, 205, 84, 0.42);
+        --danger: #b3372e;
+        --shadow: 0 18px 40px rgba(29, 38, 32, 0.18);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #12161a;
+          --panel: #1c2226;
+          --ink: #e8ede8;
+          --muted: #9aa79d;
+          --line: #2e383e;
+          --accent: #7fb45e;
+          --accent-ink: #10160e;
+          --accent-soft: #26331f;
+          --frame: #232d26;
+          --shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        -webkit-tap-highlight-color: transparent;
+      }
+      main {
+        max-width: 1020px;
+        margin: 0 auto;
+        padding: 20px 16px 40px;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 320px;
+        gap: 22px;
+        align-items: start;
+      }
+      @media (max-width: 820px) {
+        main { grid-template-columns: minmax(0, 1fr); padding: 14px 12px 36px; }
+      }
+
+      /* ---------- coluna do tabuleiro ---------- */
+      .board-col { min-width: 0; }
+      .status {
+        display: flex; align-items: center; gap: 10px;
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: 1.25rem; font-weight: 600;
+        min-height: 2rem; margin-bottom: 8px;
+      }
+      .turn-dot {
+        width: 16px; height: 16px; border-radius: 50%; flex: none;
+        border: 2px solid var(--muted); background: #fff;
+      }
+      .turn-dot.black { background: #22262a; }
+      .status .sub { font-family: system-ui, sans-serif; font-size: 0.85rem; font-weight: 400; color: var(--muted); }
+
+      .tray {
+        display: flex; align-items: center; gap: 8px;
+        min-height: 34px; padding: 2px 2px;
+      }
+      .tray .who { font-size: 0.85rem; font-weight: 600; color: var(--muted); white-space: nowrap; }
+      .tray .caps { font-size: 1.35rem; line-height: 1; letter-spacing: -0.18em; min-height: 1.35rem; }
+      .tray .caps .cw { color: #f7f7f2; text-shadow: 0 0 2px #333, 0 1px 2px rgba(0,0,0,.55); }
+      .tray .caps .cb { color: #20242a; text-shadow: 0 1px 1px rgba(255,255,255,.35); }
+      @media (prefers-color-scheme: dark) {
+        .tray .caps .cb { color: #05070a; text-shadow: 0 0 2px rgba(255,255,255,.45); }
+      }
+      .tray .adv { font-size: 0.85rem; font-weight: 700; color: var(--accent); }
+
+      .board-wrap {
+        position: relative;
+        background: var(--frame);
+        border-radius: 14px;
+        padding: clamp(6px, 1.6vw, 12px);
+        box-shadow: var(--shadow);
+      }
+      .board {
+        display: grid;
+        grid-template-columns: repeat(8, 1fr);
+        grid-template-rows: repeat(8, 1fr);
+        aspect-ratio: 1 / 1;
+        border-radius: 6px;
+        overflow: hidden;
+        user-select: none;
+      }
+      .sq {
+        position: relative;
+        border: 0; padding: 0; margin: 0;
+        min-height: 0;
+        display: flex; align-items: center; justify-content: center;
+        cursor: pointer;
+        font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", sans-serif;
+      }
+      .sq.light { background: var(--sq-light); }
+      .sq.dark { background: var(--sq-dark); }
+      .sq:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; z-index: 2; }
+      .sq .piece {
+        font-size: clamp(26px, 7.2vw, 52px);
+        line-height: 1;
+        pointer-events: none;
+        transform: translateY(-2%);
+      }
+      @media (min-width: 821px) { .sq .piece { font-size: clamp(34px, 4.6vw, 54px); } }
+      .sq .piece.w { color: #fafaf4; text-shadow: 0 0 3px rgba(20,26,20,.9), 0 2px 3px rgba(20,26,20,.45); }
+      .sq .piece.b { color: #1d2126; text-shadow: 0 1px 2px rgba(255,255,255,.35); }
+      .sq .coord {
+        position: absolute; font-family: system-ui, sans-serif;
+        font-size: clamp(9px, 1.6vw, 12px); font-weight: 700; pointer-events: none;
+      }
+      .sq .coord.file { right: 4px; bottom: 2px; }
+      .sq .coord.rank { left: 4px; top: 2px; }
+      .sq.light .coord { color: var(--sq-dark); }
+      .sq.dark .coord { color: var(--sq-light); }
+      .sq.last::before, .sq.selected::before, .sq.check::before {
+        content: ""; position: absolute; inset: 0; pointer-events: none;
+      }
+      .sq.last::before { background: var(--hl-last); }
+      .sq.selected::before { background: var(--hl); }
+      .sq.check::before { background: radial-gradient(circle, rgba(220,60,50,.85) 18%, rgba(220,60,50,.35) 55%, transparent 78%); }
+      .sq .dot {
+        position: absolute; width: 30%; height: 30%; border-radius: 50%;
+        background: rgba(29, 38, 32, 0.28); pointer-events: none;
+      }
+      .sq .ring {
+        position: absolute; inset: 3%; border-radius: 50%;
+        border: clamp(3px, .7vw, 6px) solid rgba(29, 38, 32, 0.32); pointer-events: none;
+      }
+      .sq .piece { position: relative; z-index: 1; }
+
+      .overlay {
+        position: absolute; inset: 0; z-index: 5;
+        display: flex; align-items: center; justify-content: center;
+        background: rgba(18, 24, 20, 0.45);
+        border-radius: 14px; padding: 16px;
+      }
+      .overlay[hidden] { display: none; }
+      .overlay .card {
+        background: var(--panel); color: var(--ink);
+        border-radius: 14px; padding: 22px 24px; text-align: center;
+        box-shadow: var(--shadow); max-width: 340px; width: 100%;
+      }
+      .overlay h2 { margin: 0 0 6px; font-family: Georgia, serif; font-size: 1.5rem; }
+      .overlay p { margin: 0 0 16px; color: var(--muted); font-size: 0.95rem; }
+      .overlay .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+      .promo-choices { display: flex; gap: 8px; justify-content: center; }
+      .promo-choices button {
+        width: 62px; height: 62px; font-size: 2.4rem; line-height: 1;
+        border-radius: 12px; border: 2px solid var(--line);
+        background: var(--sq-light); cursor: pointer;
+        font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", sans-serif;
+      }
+      .promo-choices button:hover { border-color: var(--accent); }
+      .promo-choices .pw { color: #fafaf4; text-shadow: 0 0 3px rgba(20,26,20,.9), 0 2px 3px rgba(20,26,20,.45); }
+      .promo-choices .pb { color: #1d2126; }
+
+      /* ---------- painel lateral ---------- */
+      .side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+      .card {
+        background: var(--panel); border: 1px solid var(--line);
+        border-radius: 14px; padding: 16px;
+      }
+      .card h3 { margin: 0 0 10px; font-size: 0.95rem; }
+      .seg { display: flex; background: var(--accent-soft); border-radius: 10px; padding: 3px; gap: 3px; }
+      .seg button {
+        flex: 1; border: 0; background: transparent; color: var(--ink);
+        border-radius: 8px; padding: 8px 6px; font-size: 0.9rem; font-weight: 600; cursor: pointer;
+      }
+      .seg button[aria-pressed="true"] { background: var(--panel); box-shadow: 0 1px 4px rgba(0,0,0,.18); }
+      .field { margin-top: 12px; }
+      .field label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+      .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+      .btn {
+        border: 1px solid var(--line); background: var(--panel); color: var(--ink);
+        border-radius: 10px; padding: 9px 14px; font-size: 0.92rem; font-weight: 600; cursor: pointer;
+      }
+      .btn:hover { border-color: var(--accent); }
+      .btn:disabled { opacity: 0.45; cursor: default; }
+      .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+      .btn.danger { color: var(--danger); }
+      .hint { font-size: 0.82rem; color: var(--muted); margin: 12px 0 0; line-height: 1.45; }
+
+      .moves {
+        max-height: 240px; overflow-y: auto;
+        display: grid; grid-template-columns: 2.2rem 1fr 1fr;
+        font-size: 0.95rem; font-variant-numeric: tabular-nums;
+      }
+      .moves .num { color: var(--muted); padding: 3px 0; }
+      .moves .mv { padding: 3px 6px; border-radius: 6px; }
+      .moves .mv.cur { background: var(--accent-soft); font-weight: 700; }
+      .moves-empty { color: var(--muted); font-size: 0.9rem; margin: 0; }
+
+      .custom { border-style: dashed; }
+      .custom p { margin: 0; color: var(--muted); font-size: 0.9rem; line-height: 1.5; }
+      .custom .soon {
+        display: inline-block; font-size: 0.72rem; font-weight: 700;
+        letter-spacing: 0.06em; text-transform: uppercase;
+        color: var(--accent); background: var(--accent-soft);
+        border-radius: 999px; padding: 2px 9px; margin-bottom: 8px;
+      }
+      .gh-link { font-size: 0.88rem; color: var(--muted); }
+      .gh-link a { color: var(--accent); font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section class="board-col" aria-label="Tabuleiro">
+        <div class="status">
+          <span class="turn-dot" id="turnDot" aria-hidden="true"></span>
+          <span id="statusText">Vez das brancas</span>
+          <span class="sub" id="statusSub"></span>
+        </div>
+
+        <div class="tray" id="trayTop">
+          <span class="who"></span><span class="caps"></span><span class="adv"></span>
+        </div>
+
+        <div class="board-wrap">
+          <div class="board" id="board" role="grid" aria-label="Tabuleiro de xadrez"></div>
+
+          <div class="overlay" id="promoOverlay" hidden>
+            <div class="card" role="dialog" aria-label="Escolher peça da promoção">
+              <h2>Promoção</h2>
+              <p>Escolha a peça que o peão vai virar:</p>
+              <div class="promo-choices" id="promoChoices"></div>
+            </div>
+          </div>
+
+          <div class="overlay" id="endOverlay" hidden>
+            <div class="card" role="dialog" aria-label="Fim da partida">
+              <h2 id="endTitle">Xeque-mate</h2>
+              <p id="endText"></p>
+              <div class="row">
+                <button class="btn primary" id="againBtn" type="button">Jogar de novo</button>
+                <button class="btn" id="viewBtn" type="button">Ver o tabuleiro</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="tray" id="trayBottom">
+          <span class="who"></span><span class="caps"></span><span class="adv"></span>
+        </div>
+      </section>
+
+      <aside class="side">
+        <div class="card">
+          <h3>Modo de jogo</h3>
+          <div class="seg" id="modeSeg" role="group" aria-label="Modo de jogo">
+            <button type="button" data-mode="2p" aria-pressed="true">2 jogadores</button>
+            <button type="button" data-mode="cpu" aria-pressed="false">Contra o computador</button>
+          </div>
+          <div id="cpuOptions" hidden>
+            <div class="field">
+              <label>Nível do computador</label>
+              <div class="seg" id="levelSeg" role="group" aria-label="Nível">
+                <button type="button" data-level="1" aria-pressed="false">Fácil</button>
+                <button type="button" data-level="2" aria-pressed="true">Médio</button>
+                <button type="button" data-level="3" aria-pressed="false">Difícil</button>
+              </div>
+            </div>
+            <div class="field">
+              <label>Você joga de</label>
+              <div class="seg" id="colorSeg" role="group" aria-label="Sua cor">
+                <button type="button" data-color="w" aria-pressed="true">Brancas</button>
+                <button type="button" data-color="b" aria-pressed="false">Pretas</button>
+              </div>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn primary" id="newBtn" type="button">Novo jogo</button>
+            <button class="btn" id="undoBtn" type="button">Desfazer</button>
+            <button class="btn" id="flipBtn" type="button">Virar tabuleiro</button>
+            <button class="btn danger" id="resignBtn" type="button">Desistir</button>
+            <button class="btn" id="soundBtn" type="button" aria-pressed="true">Som ligado</button>
+          </div>
+          <p class="hint">Toque numa peça para ver os movimentos dela e toque na casa de destino para jogar. Vale tudo: roque, captura en passant e promoção do peão.</p>
+        </div>
+
+        <div class="card">
+          <h3>Lances</h3>
+          <div class="moves" id="moves"></div>
+          <p class="moves-empty" id="movesEmpty">Nenhum lance ainda. As brancas começam.</p>
+        </div>
+
+        <div class="card custom">
+          <span class="soon">Em breve</span>
+          <h3>Regras personalizadas</h3>
+          <p>Por enquanto vale o xadrez clássico. Logo logo a gente inventa as suas regras aqui — peças novas, movimentos diferentes, o que você imaginar.</p>
+        </div>
+
+        <p class="gh-link">O código deste jogo também mora no seu GitHub: <a href="https://github.com/alinezy/Xadrez" target="_blank" rel="noopener">alinezy/Xadrez</a></p>
+      </aside>
+    </main>
+
+    <script>
+      "use strict";
+      (function () {
+      /* ================= lógica do xadrez (sem DOM) ================= */
+      var FILES = "abcdefgh";
+      var GLYPH = {
+        w: { k: "♔", q: "♕", r: "♖", b: "♗", n: "♘", p: "♙" },
+        b: { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" }
+      };
+      var PIECE_NAME = { k: "rei", q: "dama", r: "torre", b: "bispo", n: "cavalo", p: "peão" };
+      var SAN_LETTER = { k: "R", q: "D", r: "T", b: "B", n: "C", p: "" };
+      var VALUE = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
+
+      function sqName(r, c) { return FILES[c] + (8 - r); }
+      function opp(color) { return color === "w" ? "b" : "w"; }
+      function inBoard(r, c) { return r >= 0 && r < 8 && c >= 0 && c < 8; }
+
+      function initialState() {
+        var back = ["r", "n", "b", "q", "k", "b", "n", "r"];
+        var board = [];
+        for (var r = 0; r < 8; r++) {
+          var row = [];
+          for (var c = 0; c < 8; c++) {
+            if (r === 0) row.push({ t: back[c], c: "b" });
+            else if (r === 1) row.push({ t: "p", c: "b" });
+            else if (r === 6) row.push({ t: "p", c: "w" });
+            else if (r === 7) row.push({ t: back[c], c: "w" });
+            else row.push(null);
+          }
+          board.push(row);
+        }
+        return {
+          board: board, turn: "w",
+          castling: { K: true, Q: true, k: true, q: true },
+          ep: null, half: 0, full: 1
+        };
+      }
+
+      function cloneState(s) {
+        return {
+          board: s.board.map(function (row) {
+            return row.map(function (p) { return p ? { t: p.t, c: p.c } : null; });
+          }),
+          turn: s.turn,
+          castling: { K: s.castling.K, Q: s.castling.Q, k: s.castling.k, q: s.castling.q },
+          ep: s.ep ? [s.ep[0], s.ep[1]] : null,
+          half: s.half, full: s.full
+        };
+      }
+
+      function findKing(board, color) {
+        for (var r = 0; r < 8; r++) for (var c = 0; c < 8; c++) {
+          var p = board[r][c];
+          if (p && p.t === "k" && p.c === color) return [r, c];
+        }
+        return null;
+      }
+
+      function isAttacked(board, r, c, by) {
+        var i, nr, nc, p;
+        // peões
+        var pr = by === "w" ? r + 1 : r - 1;
+        for (i = -1; i <= 1; i += 2) {
+          nc = c + i;
+          if (inBoard(pr, nc)) { p = board[pr][nc]; if (p && p.c === by && p.t === "p") return true; }
+        }
+        // cavalos
+        var kn = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+        for (i = 0; i < kn.length; i++) {
+          nr = r + kn[i][0]; nc = c + kn[i][1];
+          if (inBoard(nr, nc)) { p = board[nr][nc]; if (p && p.c === by && p.t === "n") return true; }
+        }
+        // rei
+        for (var dr = -1; dr <= 1; dr++) for (var dc = -1; dc <= 1; dc++) {
+          if (!dr && !dc) continue;
+          nr = r + dr; nc = c + dc;
+          if (inBoard(nr, nc)) { p = board[nr][nc]; if (p && p.c === by && p.t === "k") return true; }
+        }
+        // deslizantes: retas (torre/dama) e diagonais (bispo/dama)
+        var dirs = [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]];
+        for (i = 0; i < dirs.length; i++) {
+          nr = r; nc = c;
+          while (true) {
+            nr += dirs[i][0]; nc += dirs[i][1];
+            if (!inBoard(nr, nc)) break;
+            p = board[nr][nc];
+            if (p) {
+              if (p.c === by) {
+                var diag = dirs[i][0] !== 0 && dirs[i][1] !== 0;
+                if (p.t === "q" || (diag && p.t === "b") || (!diag && p.t === "r")) return true;
+              }
+              break;
+            }
+          }
+        }
+        return false;
+      }
+
+      function inCheck(state, color) {
+        var k = findKing(state.board, color);
+        return k ? isAttacked(state.board, k[0], k[1], opp(color)) : false;
+      }
+
+      function genPseudo(state, color) {
+        var board = state.board, moves = [];
+        function add(fr, fc, tr, tc, extra) {
+          var m = { fr: fr, fc: fc, tr: tr, tc: tc, piece: board[fr][fc].t,
+                    capture: board[tr][tc] ? board[tr][tc].t : null };
+          if (extra) for (var k in extra) m[k] = extra[k];
+          moves.push(m);
+        }
+        for (var r = 0; r < 8; r++) for (var c = 0; c < 8; c++) {
+          var p = board[r][c];
+          if (!p || p.c !== color) continue;
+          var i, nr, nc, q;
+          if (p.t === "p") {
+            var dir = color === "w" ? -1 : 1;
+            var startRow = color === "w" ? 6 : 1;
+            var promoRow = color === "w" ? 0 : 7;
+            var promos = ["q", "r", "b", "n"];
+            // avanço
+            nr = r + dir;
+            if (inBoard(nr, c) && !board[nr][c]) {
+              if (nr === promoRow) promos.forEach(function (pr) { add(r, c, nr, c, { promotion: pr }); });
+              else {
+                add(r, c, nr, c);
+                var nr2 = r + 2 * dir;
+                if (r === startRow && !board[nr2][c]) add(r, c, nr2, c, { double: true });
+              }
+            }
+            // capturas (incl. en passant)
+            for (i = -1; i <= 1; i += 2) {
+              nc = c + i; nr = r + dir;
+              if (!inBoard(nr, nc)) continue;
+              q = board[nr][nc];
+              if (q && q.c !== color) {
+                if (nr === promoRow) promos.forEach(function (pr) { add(r, c, nr, nc, { promotion: pr }); });
+                else add(r, c, nr, nc);
+              } else if (!q && state.ep && state.ep[0] === nr && state.ep[1] === nc) {
+                add(r, c, nr, nc, { ep: true, capture: "p" });
+              }
+            }
+          } else if (p.t === "n" || p.t === "k") {
+            var steps = p.t === "n"
+              ? [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]
+              : [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+            for (i = 0; i < steps.length; i++) {
+              nr = r + steps[i][0]; nc = c + steps[i][1];
+              if (!inBoard(nr, nc)) continue;
+              q = board[nr][nc];
+              if (!q || q.c !== color) add(r, c, nr, nc);
+            }
+            if (p.t === "k") {
+              // roque
+              var home = color === "w" ? 7 : 0;
+              var enemy = opp(color);
+              if (r === home && c === 4 && !isAttacked(board, home, 4, enemy)) {
+                var ks = color === "w" ? "K" : "k", qs = color === "w" ? "Q" : "q";
+                if (state.castling[ks] && !board[home][5] && !board[home][6] &&
+                    board[home][7] && board[home][7].t === "r" && board[home][7].c === color &&
+                    !isAttacked(board, home, 5, enemy) && !isAttacked(board, home, 6, enemy)) {
+                  add(r, c, home, 6, { castle: "K" });
+                }
+                if (state.castling[qs] && !board[home][3] && !board[home][2] && !board[home][1] &&
+                    board[home][0] && board[home][0].t === "r" && board[home][0].c === color &&
+                    !isAttacked(board, home, 3, enemy) && !isAttacked(board, home, 2, enemy)) {
+                  add(r, c, home, 2, { castle: "Q" });
+                }
+              }
+            }
+          } else {
+            var dirs = [];
+            if (p.t === "b" || p.t === "q") dirs = dirs.concat([[-1,-1],[-1,1],[1,-1],[1,1]]);
+            if (p.t === "r" || p.t === "q") dirs = dirs.concat([[-1,0],[1,0],[0,-1],[0,1]]);
+            for (i = 0; i < dirs.length; i++) {
+              nr = r; nc = c;
+              while (true) {
+                nr += dirs[i][0]; nc += dirs[i][1];
+                if (!inBoard(nr, nc)) break;
+                q = board[nr][nc];
+                if (!q) add(r, c, nr, nc);
+                else { if (q.c !== color) add(r, c, nr, nc); break; }
+              }
+            }
+          }
+        }
+        return moves;
+      }
+
+      function applyMove(state, m) {
+        var s = cloneState(state);
+        var piece = s.board[m.fr][m.fc];
+        var captured = s.board[m.tr][m.tc];
+        s.board[m.fr][m.fc] = null;
+        if (m.ep) s.board[m.fr][m.tc] = null;
+        s.board[m.tr][m.tc] = m.promotion ? { t: m.promotion, c: piece.c } : piece;
+        if (m.castle === "K") { s.board[m.tr][5] = s.board[m.tr][7]; s.board[m.tr][7] = null; }
+        if (m.castle === "Q") { s.board[m.tr][3] = s.board[m.tr][0]; s.board[m.tr][0] = null; }
+        // direitos de roque
+        if (piece.t === "k") {
+          if (piece.c === "w") { s.castling.K = false; s.castling.Q = false; }
+          else { s.castling.k = false; s.castling.q = false; }
+        }
+        var rookHomes = { "7,0": "Q", "7,7": "K", "0,0": "q", "0,7": "k" };
+        if (piece.t === "r" && rookHomes[m.fr + "," + m.fc]) s.castling[rookHomes[m.fr + "," + m.fc]] = false;
+        if (captured && captured.t === "r" && rookHomes[m.tr + "," + m.tc]) s.castling[rookHomes[m.tr + "," + m.tc]] = false;
+        s.ep = m.double ? [(m.fr + m.tr) / 2, m.fc] : null;
+        s.half = (piece.t === "p" || captured || m.ep) ? 0 : s.half + 1;
+        if (s.turn === "b") s.full += 1;
+        s.turn = opp(s.turn);
+        return s;
+      }
+
+      function legalMoves(state) {
+        var color = state.turn;
+        return genPseudo(state, color).filter(function (m) {
+          var next = applyMove(state, m);
+          var k = findKing(next.board, color);
+          return k && !isAttacked(next.board, k[0], k[1], opp(color));
+        });
+      }
+
+      function insufficientMaterial(board) {
+        var pieces = [];
+        for (var r = 0; r < 8; r++) for (var c = 0; c < 8; c++) {
+          var p = board[r][c];
+          if (p && p.t !== "k") pieces.push({ t: p.t, c: p.c, sq: (r + c) % 2 });
+        }
+        if (pieces.length === 0) return true;
+        if (pieces.length === 1 && (pieces[0].t === "b" || pieces[0].t === "n")) return true;
+        if (pieces.length === 2 && pieces[0].t === "b" && pieces[1].t === "b" &&
+            pieces[0].c !== pieces[1].c && pieces[0].sq === pieces[1].sq) return true;
+        return false;
+      }
+
+      function positionKey(state) {
+        var out = state.turn;
+        for (var r = 0; r < 8; r++) for (var c = 0; c < 8; c++) {
+          var p = state.board[r][c];
+          out += p ? (p.c === "w" ? p.t.toUpperCase() : p.t) : ".";
+        }
+        out += (state.castling.K ? "K" : "") + (state.castling.Q ? "Q" : "") +
+               (state.castling.k ? "k" : "") + (state.castling.q ? "q" : "");
+        out += state.ep ? sqName(state.ep[0], state.ep[1]) : "-";
+        return out;
+      }
+
+      /* status: {over, winner: 'w'|'b'|null, reason, check} */
+      function gameStatus(state, posCounts) {
+        var moves = legalMoves(state);
+        var check = inCheck(state, state.turn);
+        if (moves.length === 0) {
+          if (check) return { over: true, winner: opp(state.turn), reason: "mate", check: true, moves: moves };
+          return { over: true, winner: null, reason: "stalemate", check: false, moves: moves };
+        }
+        if (insufficientMaterial(state.board))
+          return { over: true, winner: null, reason: "material", check: check, moves: moves };
+        if (state.half >= 100)
+          return { over: true, winner: null, reason: "fifty", check: check, moves: moves };
+        if (posCounts && (posCounts[positionKey(state)] || 0) >= 3)
+          return { over: true, winner: null, reason: "repetition", check: check, moves: moves };
+        return { over: false, winner: null, reason: null, check: check, moves: moves };
+      }
+
+      function toSAN(state, m, legal) {
+        var san;
+        if (m.castle === "K") san = "O-O";
+        else if (m.castle === "Q") san = "O-O-O";
+        else if (m.piece === "p") {
+          san = m.capture ? FILES[m.fc] + "x" + sqName(m.tr, m.tc) : sqName(m.tr, m.tc);
+          if (m.promotion) san += "=" + SAN_LETTER[m.promotion];
+        } else {
+          var others = legal.filter(function (x) {
+            return x.piece === m.piece && x.tr === m.tr && x.tc === m.tc &&
+                   !(x.fr === m.fr && x.fc === m.fc);
+          });
+          var dis = "";
+          if (others.length) {
+            var sameFile = others.some(function (x) { return x.fc === m.fc; });
+            var sameRank = others.some(function (x) { return x.fr === m.fr; });
+            if (!sameFile) dis = FILES[m.fc];
+            else if (!sameRank) dis = String(8 - m.fr);
+            else dis = sqName(m.fr, m.fc);
+          }
+          san = SAN_LETTER[m.piece] + dis + (m.capture ? "x" : "") + sqName(m.tr, m.tc);
+        }
+        var next = applyMove(state, m);
+        if (inCheck(next, next.turn)) san += legalMoves(next).length === 0 ? "#" : "+";
+        return san;
+      }
+
+      /* ---------- computador (minimax com poda alfa-beta) ---------- */
+      var PST = {
+        p: [[0,0,0,0,0,0,0,0],[50,50,50,50,50,50,50,50],[10,10,20,30,30,20,10,10],
+            [5,5,10,25,25,10,5,5],[0,0,0,20,20,0,0,0],[5,-5,-10,0,0,-10,-5,5],
+            [5,10,10,-20,-20,10,10,5],[0,0,0,0,0,0,0,0]],
+        n: [[-50,-40,-30,-30,-30,-30,-40,-50],[-40,-20,0,0,0,0,-20,-40],
+            [-30,0,10,15,15,10,0,-30],[-30,5,15,20,20,15,5,-30],
+            [-30,0,15,20,20,15,0,-30],[-30,5,10,15,15,10,5,-30],
+            [-40,-20,0,5,5,0,-20,-40],[-50,-40,-30,-30,-30,-30,-40,-50]],
+        b: [[-20,-10,-10,-10,-10,-10,-10,-20],[-10,0,0,0,0,0,0,-10],
+            [-10,0,5,10,10,5,0,-10],[-10,5,5,10,10,5,5,-10],
+            [-10,0,10,10,10,10,0,-10],[-10,10,10,10,10,10,10,-10],
+            [-10,5,0,0,0,0,5,-10],[-20,-10,-10,-10,-10,-10,-10,-20]],
+        r: [[0,0,0,0,0,0,0,0],[5,10,10,10,10,10,10,5],[-5,0,0,0,0,0,0,-5],
+            [-5,0,0,0,0,0,0,-5],[-5,0,0,0,0,0,0,-5],[-5,0,0,0,0,0,0,-5],
+            [-5,0,0,0,0,0,0,-5],[0,0,0,5,5,0,0,0]],
+        q: [[-20,-10,-10,-5,-5,-10,-10,-20],[-10,0,0,0,0,0,0,-10],
+            [-10,0,5,5,5,5,0,-10],[-5,0,5,5,5,5,0,-5],[0,0,5,5,5,5,0,-5],
+            [-10,5,5,5,5,5,0,-10],[-10,0,5,0,0,0,0,-10],[-20,-10,-10,-5,-5,-10,-10,-20]],
+        k: [[-30,-40,-40,-50,-50,-40,-40,-30],[-30,-40,-40,-50,-50,-40,-40,-30],
+            [-30,-40,-40,-50,-50,-40,-40,-30],[-30,-40,-40,-50,-50,-40,-40,-30],
+            [-20,-30,-30,-40,-40,-30,-30,-20],[-10,-20,-20,-20,-20,-20,-20,-10],
+            [20,20,0,0,0,0,20,20],[20,30,10,0,0,10,30,20]]
+      };
+
+      function evaluate(state) { // do ponto de vista das brancas
+        var score = 0;
+        for (var r = 0; r < 8; r++) for (var c = 0; c < 8; c++) {
+          var p = state.board[r][c];
+          if (!p) continue;
+          var v = VALUE[p.t] + (p.c === "w" ? PST[p.t][r][c] : PST[p.t][7 - r][c]);
+          score += p.c === "w" ? v : -v;
+        }
+        return score;
+      }
+
+      function orderMoves(moves) {
+        return moves.sort(function (a, b) {
+          var sa = (a.capture ? 10 * VALUE[a.capture] - VALUE[a.piece] / 10 : 0) + (a.promotion ? 900 : 0);
+          var sb = (b.capture ? 10 * VALUE[b.capture] - VALUE[b.piece] / 10 : 0) + (b.promotion ? 900 : 0);
+          return sb - sa;
+        });
+      }
+
+      function search(state, depth, alpha, beta, ply) {
+        var moves = legalMoves(state);
+        if (moves.length === 0) {
+          if (inCheck(state, state.turn)) return -100000 + ply; // xeque-mate
+          return 0; // afogamento
+        }
+        if (depth === 0 || state.half >= 100 || insufficientMaterial(state.board)) {
+          var e = evaluate(state);
+          return state.turn === "w" ? e : -e;
+        }
+        orderMoves(moves);
+        var best = -Infinity;
+        for (var i = 0; i < moves.length; i++) {
+          var sc = -search(applyMove(state, moves[i]), depth - 1, -beta, -alpha, ply + 1);
+          if (sc > best) best = sc;
+          if (best > alpha) alpha = best;
+          if (alpha >= beta) break;
+        }
+        return best;
+      }
+
+      function pickComputerMove(state, level) {
+        var moves = orderMoves(legalMoves(state));
+        if (!moves.length) return null;
+        var depth = level; // 1 fácil, 2 médio, 3 difícil
+        var scored = moves.map(function (m) {
+          var sc = -search(applyMove(state, m), depth - 1, -Infinity, Infinity, 1);
+          if (level === 1) sc += Math.random() * 220 - 110;
+          else if (level === 2) sc += Math.random() * 30 - 15;
+          return { m: m, sc: sc };
+        });
+        scored.sort(function (a, b) { return b.sc - a.sc; });
+        if (level === 1 && scored.length > 3 && Math.random() < 0.25) {
+          return scored[Math.floor(Math.random() * Math.min(6, scored.length))].m;
+        }
+        return scored[0].m;
+      }
+      /* ================= fim da lógica ================= */
+
+      /* ================= interface ================= */
+      var boardEl = document.getElementById("board");
+      var statusText = document.getElementById("statusText");
+      var statusSub = document.getElementById("statusSub");
+      var turnDot = document.getElementById("turnDot");
+      var movesEl = document.getElementById("moves");
+      var movesEmpty = document.getElementById("movesEmpty");
+      var promoOverlay = document.getElementById("promoOverlay");
+      var promoChoices = document.getElementById("promoChoices");
+      var endOverlay = document.getElementById("endOverlay");
+      var endTitle = document.getElementById("endTitle");
+      var endText = document.getElementById("endText");
+
+      var state, moveHistory, posCounts, selected, legalCache, lastMove, result;
+      var boardOrientation = "w";
+      var mode = "2p", level = 2, humanColor = "w";
+      var thinking = false, soundOn = true, pendingPromo = null;
+      var audioCtx = null;
+
+      function colorName(c) { return c === "w" ? "brancas" : "pretas"; }
+      function playerLabel(c) {
+        if (mode === "cpu") return c === humanColor ? "Você" : "Computador";
+        return c === "w" ? "Brancas" : "Pretas";
+      }
+      function isHumanTurn() {
+        return !result && !thinking && (mode === "2p" || state.turn === humanColor);
+      }
+
+      function newGame() {
+        state = initialState();
+        moveHistory = []; // {stateBefore, san, move}
+        posCounts = {};
+        posCounts[positionKey(state)] = 1;
+        selected = null;
+        lastMove = null;
+        result = null;
+        thinking = false;
+        pendingPromo = null;
+        promoOverlay.hidden = true;
+        endOverlay.hidden = true;
+        if (mode === "cpu") boardOrientation = humanColor;
+        refreshLegal();
+        render();
+        maybeComputer();
+      }
+
+      function refreshLegal() {
+        legalCache = result ? [] : legalMoves(state);
+      }
+
+      function capturedBy(color) {
+        // peças do adversário que já saíram do tabuleiro
+        var start = { p: 8, n: 2, b: 2, r: 2, q: 1 };
+        var present = { p: 0, n: 0, b: 0, r: 0, q: 0 };
+        for (var r = 0; r < 8; r++) for (var c = 0; c < 8; c++) {
+          var p = state.board[r][c];
+          if (p && p.c === opp(color) && p.t !== "k") present[p.t]++;
+        }
+        var out = [];
+        ["q", "r", "b", "n", "p"].forEach(function (t) {
+          for (var i = 0; i < start[t] - present[t]; i++) out.push(t);
+        });
+        return out;
+      }
+
+      function materialDiff() { // positivo = vantagem das brancas (em peões)
+        var s = 0;
+        for (var r = 0; r < 8; r++) for (var c = 0; c < 8; c++) {
+          var p = state.board[r][c];
+          if (p && p.t !== "k") s += (p.c === "w" ? 1 : -1) * VALUE[p.t];
+        }
+        return Math.round(s / 100);
+      }
+
+      function renderTray(el, color) {
+        var caps = capturedBy(color);
+        var diff = materialDiff();
+        var adv = color === "w" ? diff : -diff;
+        el.querySelector(".who").textContent = playerLabel(color);
+        el.querySelector(".caps").innerHTML = caps.map(function (t) {
+          var cc = opp(color);
+          return '<span class="c' + cc + '">' + GLYPH[cc][t] + "</span>";
+        }).join("");
+        el.querySelector(".adv").textContent = adv > 0 ? "+" + adv : "";
+      }
+
+      function render() {
+        // status
+        turnDot.className = "turn-dot" + (state.turn === "b" ? " black" : "");
+        var check = !result && inCheck(state, state.turn);
+        if (result) {
+          statusText.textContent = result.title;
+          statusSub.textContent = result.text;
+        } else if (thinking) {
+          statusText.textContent = "Computador pensando…";
+          statusSub.textContent = "";
+        } else {
+          var who = mode === "cpu"
+            ? (state.turn === humanColor ? "Sua vez" : "Vez do computador")
+            : "Vez das " + colorName(state.turn);
+          statusText.textContent = who + (check ? " — xeque!" : "");
+          statusSub.textContent = check ? "O rei precisa sair do xeque." : "";
+        }
+
+        renderTray(document.getElementById("trayTop"), opp(boardOrientation));
+        renderTray(document.getElementById("trayBottom"), boardOrientation);
+
+        // casas
+        var targets = {};
+        if (selected) {
+          legalCache.forEach(function (m) {
+            if (m.fr === selected[0] && m.fc === selected[1]) targets[m.tr + "," + m.tc] = m;
+          });
+        }
+        var kingSq = check || (result && result.reason === "mate")
+          ? findKing(state.board, state.turn) : null;
+        var html = "";
+        for (var di = 0; di < 8; di++) for (var dj = 0; dj < 8; dj++) {
+          var r = boardOrientation === "w" ? di : 7 - di;
+          var c = boardOrientation === "w" ? dj : 7 - dj;
+          var p = state.board[r][c];
+          var cls = "sq " + ((r + c) % 2 === 0 ? "light" : "dark");
+          if (selected && selected[0] === r && selected[1] === c) cls += " selected";
+          if (lastMove && ((lastMove.fr === r && lastMove.fc === c) || (lastMove.tr === r && lastMove.tc === c))) cls += " last";
+          if (kingSq && kingSq[0] === r && kingSq[1] === c) cls += " check";
+          var label = sqName(r, c) + (p ? ", " + PIECE_NAME[p.t] + (p.c === "w" ? " branco" : " preto") : ", casa vazia");
+          html += '<button type="button" role="gridcell" class="' + cls + '" data-r="' + r + '" data-c="' + c +
+                  '" aria-label="' + label + '">';
+          if (dj === 0) html += '<span class="coord rank">' + (8 - r) + "</span>";
+          if (di === 7) html += '<span class="coord file">' + FILES[c] + "</span>";
+          if (targets[r + "," + c]) html += p ? '<span class="ring"></span>' : '<span class="dot"></span>';
+          if (p) html += '<span class="piece ' + p.c + '">' + GLYPH[p.c][p.t] + "</span>";
+          html += "</button>";
+        }
+        boardEl.innerHTML = html;
+
+        // lances
+        movesEmpty.hidden = moveHistory.length > 0;
+        var mh = "";
+        for (var i = 0; i < moveHistory.length; i += 2) {
+          mh += '<span class="num">' + (i / 2 + 1) + '.</span>';
+          mh += '<span class="mv' + (i === moveHistory.length - 1 ? " cur" : "") + '">' + moveHistory[i].san + "</span>";
+          mh += moveHistory[i + 1]
+            ? '<span class="mv' + (i + 1 === moveHistory.length - 1 ? " cur" : "") + '">' + moveHistory[i + 1].san + "</span>"
+            : "<span></span>";
+        }
+        movesEl.innerHTML = mh;
+        movesEl.scrollTop = movesEl.scrollHeight;
+
+        document.getElementById("undoBtn").disabled = moveHistory.length === 0 || thinking;
+        document.getElementById("resignBtn").disabled = !!result || thinking;
+      }
+
+      function playSound(kind) {
+        if (!soundOn) return;
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          var t = audioCtx.currentTime;
+          var osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(kind === "capture" ? 140 : kind === "check" ? 520 : 210, t);
+          osc.frequency.exponentialRampToValueAtTime(kind === "check" ? 660 : 90, t + 0.09);
+          gain.gain.setValueAtTime(0.12, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+          osc.connect(gain).connect(audioCtx.destination);
+          osc.start(t); osc.stop(t + 0.13);
+        } catch (e) { /* sem som, sem problema */ }
+      }
+
+      function finishGame(winner, reason) {
+        var title, text;
+        if (reason === "mate") {
+          title = "Xeque-mate!";
+          text = mode === "cpu"
+            ? (winner === humanColor ? "Você venceu. Boa partida!" : "O computador venceu desta vez.")
+            : "As " + colorName(winner) + " venceram a partida.";
+        } else if (reason === "resign") {
+          title = "Fim de jogo";
+          text = mode === "cpu"
+            ? (winner === humanColor ? "O computador desistiu. Você venceu!" : "Você desistiu. As " + colorName(winner) + " vencem.")
+            : "As " + colorName(opp(winner)) + " desistiram. As " + colorName(winner) + " vencem.";
+        } else {
+          title = "Empate";
+          text = {
+            stalemate: "Rei afogado: sem lances legais e sem estar em xeque.",
+            material: "Material insuficiente para dar xeque-mate.",
+            fifty: "Cinquenta lances sem captura nem movimento de peão.",
+            repetition: "A mesma posição se repetiu três vezes."
+          }[reason] || "";
+        }
+        result = { winner: winner, reason: reason, title: title, text: text };
+        selected = null;
+        endTitle.textContent = title;
+        endText.textContent = text;
+        endOverlay.hidden = false;
+        playSound("check");
+      }
+
+      function doMove(m) {
+        var san = toSAN(state, m, legalCache);
+        moveHistory.push({ stateBefore: state, san: san, move: m });
+        state = applyMove(state, m);
+        var key = positionKey(state);
+        posCounts[key] = (posCounts[key] || 0) + 1;
+        lastMove = m;
+        selected = null;
+        var st = gameStatus(state, posCounts);
+        legalCache = st.moves;
+        if (st.over) finishGame(st.winner, st.reason);
+        else playSound(m.capture ? "capture" : st.check ? "check" : "move");
+        render();
+        maybeComputer();
+      }
+
+      function maybeComputer() {
+        if (mode !== "cpu" || result || state.turn === humanColor) return;
+        thinking = true;
+        render();
+        setTimeout(function () {
+          var m = pickComputerMove(state, level);
+          thinking = false;
+          if (m && !result) doMove(m);
+          else render();
+        }, 350);
+      }
+
+      function onSquare(r, c) {
+        if (!isHumanTurn() || pendingPromo) return;
+        var p = state.board[r][c];
+        if (selected) {
+          var options = legalCache.filter(function (m) {
+            return m.fr === selected[0] && m.fc === selected[1] && m.tr === r && m.tc === c;
+          });
+          if (options.length > 1) { // promoção: perguntar a peça
+            pendingPromo = options;
+            showPromo(state.turn);
+            return;
+          }
+          if (options.length === 1) { doMove(options[0]); return; }
+        }
+        if (p && p.c === state.turn) {
+          selected = (selected && selected[0] === r && selected[1] === c) ? null : [r, c];
+        } else {
+          selected = null;
+        }
+        render();
+      }
+
+      function showPromo(color) {
+        promoChoices.innerHTML = ["q", "r", "b", "n"].map(function (t) {
+          return '<button type="button" data-promo="' + t + '" aria-label="Promover para ' +
+                 PIECE_NAME[t] + '"><span class="p' + color + '">' + GLYPH[color][t] + "</span></button>";
+        }).join("");
+        promoOverlay.hidden = false;
+      }
+
+      boardEl.addEventListener("click", function (ev) {
+        var btn = ev.target.closest(".sq");
+        if (!btn) return;
+        onSquare(parseInt(btn.dataset.r, 10), parseInt(btn.dataset.c, 10));
+      });
+
+      promoChoices.addEventListener("click", function (ev) {
+        var btn = ev.target.closest("[data-promo]");
+        if (!btn || !pendingPromo) return;
+        var m = pendingPromo.filter(function (x) { return x.promotion === btn.dataset.promo; })[0];
+        pendingPromo = null;
+        promoOverlay.hidden = true;
+        if (m) doMove(m);
+      });
+
+      function segWire(id, attr, fn) {
+        var seg = document.getElementById(id);
+        seg.addEventListener("click", function (ev) {
+          var btn = ev.target.closest("button");
+          if (!btn) return;
+          seg.querySelectorAll("button").forEach(function (b) {
+            b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+          });
+          fn(btn.dataset[attr]);
+        });
+      }
+
+      segWire("modeSeg", "mode", function (v) {
+        mode = v;
+        document.getElementById("cpuOptions").hidden = mode !== "cpu";
+        newGame();
+      });
+      segWire("levelSeg", "level", function (v) { level = parseInt(v, 10); });
+      segWire("colorSeg", "color", function (v) { humanColor = v; newGame(); });
+
+      document.getElementById("newBtn").addEventListener("click", newGame);
+      document.getElementById("againBtn").addEventListener("click", newGame);
+      document.getElementById("viewBtn").addEventListener("click", function () { endOverlay.hidden = true; });
+      document.getElementById("flipBtn").addEventListener("click", function () {
+        boardOrientation = opp(boardOrientation);
+        render();
+      });
+      document.getElementById("soundBtn").addEventListener("click", function () {
+        soundOn = !soundOn;
+        this.textContent = soundOn ? "Som ligado" : "Som desligado";
+        this.setAttribute("aria-pressed", soundOn ? "true" : "false");
+      });
+      document.getElementById("resignBtn").addEventListener("click", function () {
+        if (result || thinking) return;
+        var loser = mode === "cpu" ? humanColor : state.turn;
+        finishGame(opp(loser), "resign");
+        render();
+      });
+      document.getElementById("undoBtn").addEventListener("click", function () {
+        if (!moveHistory.length || thinking) return;
+        var steps = (mode === "cpu" && moveHistory.length >= 2 && state.turn === humanColor) ? 2 : 1;
+        if (mode === "cpu" && result && moveHistory.length >= 1 && state.turn !== humanColor) steps = 1;
+        for (var i = 0; i < steps && moveHistory.length; i++) {
+          var key = positionKey(state);
+          if (posCounts[key]) posCounts[key]--;
+          state = moveHistory.pop().stateBefore;
+        }
+        result = null;
+        endOverlay.hidden = true;
+        selected = null;
+        lastMove = moveHistory.length ? moveHistory[moveHistory.length - 1].move : null;
+        refreshLegal();
+        render();
+        maybeComputer();
+      });
+
+      newGame();
+      })();
+    </script>
+  </body>
+</html>
